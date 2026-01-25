@@ -9,6 +9,7 @@ local kind_map = {
   Operator = kinds.Operator,
   Constant = kinds.Constant,
   Struct = kinds.Struct,
+  Event = kinds.Event,
 }
 
 local cached_kind_lists = nil
@@ -18,6 +19,7 @@ local base_functions = require('blink-cmp-plsql.kinds.function')
 local base_structs = require('blink-cmp-plsql.kinds.struct')
 local base_operators = require('blink-cmp-plsql.kinds.operator')
 local base_constants = require('blink-cmp-plsql.kinds.constant')
+local base_events = require('blink-cmp-plsql.kinds.event')
 
 local function normalize_list(list)
   local out = {}
@@ -75,12 +77,14 @@ local function build_sets(kind_additions)
   local types = copy_list(base_structs)
   local operators = copy_list(base_operators)
   local constants = copy_list(base_constants)
+  local events = copy_list(base_events)
 
   if type(kind_additions) == 'table' then
     functions = merge_additions(functions, normalize_list(kind_additions.Function or {}))
     types = merge_additions(types, normalize_list(kind_additions.Struct or {}))
     operators = merge_additions(operators, normalize_list(kind_additions.Operator or {}))
     constants = merge_additions(constants, normalize_list(kind_additions.Constant or {}))
+    events = merge_additions(events, normalize_list(kind_additions.Event or {}))
   end
 
   return {
@@ -88,6 +92,7 @@ local function build_sets(kind_additions)
     Struct = to_set(types),
     Operator = to_set(operators),
     Constant = to_set(constants),
+    Event = to_set(events),
   }
 end
 
@@ -104,6 +109,7 @@ local function build_lists(opts)
   append_list(base_structs)
   append_list(base_operators)
   append_list(base_constants)
+  append_list(base_events)
 
   local sets = build_sets(type(opts) == 'table' and opts.kind_additions or nil)
   local overrides = type(opts) == 'table' and opts.kind_overrides or nil
@@ -114,6 +120,7 @@ local function build_lists(opts)
     Operator = {},
     Constant = {},
     Struct = {},
+    Event = {},
   }
 
   local seen = {}
@@ -128,6 +135,8 @@ local function build_lists(opts)
         kind = 'Constant'
       elseif sets.Operator[word] then
         kind = 'Operator'
+      elseif sets.Event[word] then
+        kind = 'Event'
       elseif sets.Struct[word] then
         kind = 'Struct'
       elseif sets.Function[word] then
@@ -168,7 +177,7 @@ local function build_items(kind_lists, range)
   local items = {}
   local idx = 1
 
-  local order = { 'Function', 'Struct', 'Constant', 'Operator', 'Keyword' }
+  local order = { 'Constant', 'Struct', 'Operator', 'Event', 'Function', 'Keyword' }
 
   for _, kind_name in ipairs(order) do
     local words = kind_lists[kind_name] or {}
