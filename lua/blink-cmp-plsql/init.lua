@@ -11,6 +11,151 @@ local kind_map = {
   Struct = kinds.Struct,
 }
 
+local cached_kind_lists = nil
+
+local base_keywords = require('blink-cmp-plsql.kinds.keyword')
+local base_functions = require('blink-cmp-plsql.kinds.function')
+local base_structs = require('blink-cmp-plsql.kinds.struct')
+local base_operators = require('blink-cmp-plsql.kinds.operator')
+local base_constants = require('blink-cmp-plsql.kinds.constant')
+
+local function normalize_list(list)
+  local out = {}
+  local seen = {}
+
+  for _, item in ipairs(list) do
+    if type(item) == 'string' then
+      local trimmed = item:gsub('^%s+', ''):gsub('%s+$', '')
+      if trimmed ~= '' and not seen[trimmed] then
+        seen[trimmed] = true
+        table.insert(out, trimmed)
+      end
+    end
+  end
+
+  return out
+end
+
+local function merge_additions(all, additions)
+  if type(additions) ~= 'table' then return all end
+
+  local seen = {}
+  for _, word in ipairs(all) do
+    seen[word] = true
+  end
+
+  for _, word in ipairs(additions) do
+    if not seen[word] then
+      seen[word] = true
+      table.insert(all, word)
+    end
+  end
+
+  return all
+end
+
+local function to_set(list)
+  local set = {}
+  for _, value in ipairs(list) do
+    set[value] = true
+  end
+  return set
+end
+
+local function copy_list(list)
+  local out = {}
+  for idx, value in ipairs(list) do
+    out[idx] = value
+  end
+  return out
+end
+
+local function build_sets(kind_additions)
+  local functions = copy_list(base_functions)
+  local types = copy_list(base_structs)
+  local operators = copy_list(base_operators)
+  local constants = copy_list(base_constants)
+
+  if type(kind_additions) == 'table' then
+    functions = merge_additions(functions, normalize_list(kind_additions.Function or {}))
+    types = merge_additions(types, normalize_list(kind_additions.Struct or {}))
+    operators = merge_additions(operators, normalize_list(kind_additions.Operator or {}))
+    constants = merge_additions(constants, normalize_list(kind_additions.Constant or {}))
+  end
+
+  return {
+    Function = to_set(functions),
+    Struct = to_set(types),
+    Operator = to_set(operators),
+    Constant = to_set(constants),
+  }
+end
+
+local function build_lists(opts)
+  local all = {}
+  local function append_list(list)
+    for _, value in ipairs(list) do
+      table.insert(all, value)
+    end
+  end
+
+  append_list(base_keywords)
+  append_list(base_functions)
+  append_list(base_structs)
+  append_list(base_operators)
+  append_list(base_constants)
+
+  local sets = build_sets(type(opts) == 'table' and opts.kind_additions or nil)
+  local overrides = type(opts) == 'table' and opts.kind_overrides or nil
+
+  local lists = {
+    Keyword = {},
+    Function = {},
+    Operator = {},
+    Constant = {},
+    Struct = {},
+  }
+
+  local seen = {}
+  for _, word in ipairs(all) do
+    if not seen[word] then
+      seen[word] = true
+      local kind = nil
+
+      if overrides and overrides[word] then
+        kind = overrides[word]
+      elseif sets.Constant[word] then
+        kind = 'Constant'
+      elseif sets.Operator[word] then
+        kind = 'Operator'
+      elseif sets.Struct[word] then
+        kind = 'Struct'
+      elseif sets.Function[word] then
+        kind = 'Function'
+      else
+        kind = 'Keyword'
+      end
+
+      if lists[kind] then
+        table.insert(lists[kind], word)
+      else
+        table.insert(lists.Keyword, word)
+      end
+    end
+  end
+
+  return lists
+end
+
+local function get_kind_lists(opts)
+  if opts == nil then
+    if not cached_kind_lists then cached_kind_lists = build_lists(nil) end
+    return cached_kind_lists
+  end
+
+  return build_lists(opts)
+end
+
 local function build_filetype_lookup(filetypes)
   local lookup = {}
   for _, filetype in ipairs(filetypes) do
@@ -61,17 +206,11 @@ function source.new(opts, config)
 
   opts = vim.tbl_deep_extend('keep', opts or {}, {
     filetypes = { 'plsql', 'sql' },
-    keywords = nil,
-    additional_keywords = nil,
     kind_additions = nil,
     kind_overrides = nil,
   })
 
   if opts.filetypes ~= nil then vim.validate('blink-cmp-plsql.opts.filetypes', opts.filetypes, { 'table' }) end
-  if opts.keywords ~= nil then vim.validate('blink-cmp-plsql.opts.keywords', opts.keywords, { 'table' }) end
-  if opts.additional_keywords ~= nil then
-    vim.validate('blink-cmp-plsql.opts.additional_keywords', opts.additional_keywords, { 'table' })
-  end
   if opts.kind_additions ~= nil then
     vim.validate('blink-cmp-plsql.opts.kind_additions', opts.kind_additions, { 'table' })
   end
@@ -82,7 +221,7 @@ function source.new(opts, config)
   self.filetype_lookup = build_filetype_lookup(opts.filetypes or {})
   self.opts = opts
   self.config = config
-  self.kind_lists = require('blink-cmp-plsql.kinds.common').get(opts)
+  self.kind_lists = get_kind_lists(opts)
 
   return self
 end

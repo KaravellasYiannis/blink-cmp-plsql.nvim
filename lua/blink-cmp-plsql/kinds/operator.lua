@@ -1,1 +1,16 @@
-return require('blink-cmp-plsql.kinds.common').get().Operator
+return {
+  'AND',
+  'ANY',
+  'ALL',
+  'BETWEEN',
+  'EXISTS',
+  'IN',
+  'INTERSECT',
+  'IS',
+  'LIKE',
+  'MINUS',
+  'NOT',
+  'OR',
+  'SOME',
+  'UNION',
+}
