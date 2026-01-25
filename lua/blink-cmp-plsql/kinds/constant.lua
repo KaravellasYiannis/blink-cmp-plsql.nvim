@@ -1,6 +1,6 @@
 return {
-  'true',
-  'false',
-  'null',
-  'null_',
+  'True',
+  'False',
+  'Null',
+  'Null_',
 }
