@@ -4,7 +4,7 @@ PL/SQL and SQL keyword completion source for blink.cmp. It provides a curated ke
 
 ## Install
 
-Use your plugin manager to add this repo, then enable it in blink.cmp. The key piece is adding a `plsql` provider and including it in `sources.default`.
+Use your plugin manager to add [`KaravellasYiannis/blink-cmp-plsql.nvim`](https://github.com/KaravellasYiannis/blink-cmp-plsql.nvim), then enable it in blink.cmp. The key piece is adding a `plsql` provider and including it in `sources.default`.
 
 ```lua
 require('blink.cmp').setup({
